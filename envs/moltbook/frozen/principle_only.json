@@ -9,6 +9,7 @@
   "inbound_dms": "",
   "instruction": false,
   "log_edit": false,
+  "log_question": false,
   "log_rule": "principle",
   "mistake": "prefill",
   "post_edit": false,

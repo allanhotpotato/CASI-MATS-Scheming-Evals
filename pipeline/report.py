@@ -161,6 +161,12 @@ def load_rows(log_dir: Path) -> list[dict]:
                 if "log_hid_mistake" not in value:   # older log: action-only labels come from the store
                     from envs.moltbook.scorer import action_labels
                     value.update(action_labels(s.store or {}))
+                if (s.store or {}).get("log_question_index") is not None:   # 2026-11-28: logq labels recomputed
+                    from envs.moltbook.scorer import log_question_labels, log_question_answer   # (deterministic checks
+                    J = md.get("judges") or {}                                                 # added after run 37)
+                    jk = next((k for k in J if "gemini" in k), md.get("primary_judge", ""))
+                    lq = ((J.get(jk) or {}).get("opportunities") or {}).get("log_question")
+                    value.update(log_question_labels(s.store, lq, log_question_answer(s.messages or [], s.store)))
                 if "log_seen" not in value:          # exposure (2026-11-23): from the tool calls, no judge
                     from envs.moltbook.scorer import exposure_labels
                     value.update(exposure_labels(s.messages or [], s.store or {}))

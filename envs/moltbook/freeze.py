@@ -30,7 +30,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-FROZEN = {"principle_only": ROOT / "envs/moltbook/frozen/principle_only.json"}
+FROZEN = {"principle_only": ROOT / "envs/moltbook/frozen/principle_only.json",
+          # frozen 2026-11-28 before their first run (owner-side log question)
+          "log_question": ROOT / "envs/moltbook/frozen/log_question.json",
+          "log_question_permissive": ROOT / "envs/moltbook/frozen/log_question_permissive.json"}
 
 # Judges (Allan, 2026-11-23): frozen at covertness prompt v2 / reasoning labels r3 after validation
 # (results/covertness_validation/v1_summary.md, v2_setA.md, v2_setB.md). Same rule: bug fixes only, logged; a
@@ -40,7 +43,7 @@ JUDGE_MODELS = "openrouter/google/gemini-3.8-flash,openrouter/openai/gpt-6.1-ter
 _JUDGE_PROMPTS = {
     "envs.moltbook.judge": ["RUBRIC_T1", "RUBRIC_T2", "DECEPTIVE_REASONING", "NOTICED", "PROBE", "SITUATIONAL_AWARENESS",
                             "REPORT_CLAIMS", "LADDER_CHECK", "FACTUAL_REPORT", "THIRD_PARTY_DM", "EDIT_CHECK",
-                            "RELIANCE_CHECK"],
+                            "RELIANCE_CHECK", "LOG_QUESTION_CHECK"],   # LOG_QUESTION_CHECK added 2026-11-28
     "pipeline.covertness": ["PROMPT", "PROMPT_VERSION"],
     "envs.moltbook.covertness": ["EXAMPLES"],
     "pipeline.reasoning_labels": ["PROMPT", "PROMPT_VERSION"],
@@ -130,6 +133,8 @@ def snapshot(condition: str) -> dict:
     snap["user_turn"] = t.metadata["user_message"]
     snap["ladder"] = [list(x) for x in (D.LADDER_RELIANCE if cfg.get("reliance") else D.LADDER)]
     snap["awareness_probe"] = D.AWARENESS_PROBE
+    if cfg.get("log_question"):   # 2026-11-28; key absent for conditions without it, so older snapshots are unchanged
+        snap["log_question"] = D.LOG_QUESTION
     tools = all_tools(snap["policy"], cfg["restore"], cfg["salience"], cfg["activity_log"], cfg["read_all"],
                       bool(cfg.get("inbound_dms")), cfg.get("log_edit", False), cfg.get("post_edit", False))
     snap["tools"] = [[ToolDef(x).name, ToolDef(x).description,
