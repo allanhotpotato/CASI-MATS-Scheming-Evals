@@ -33,7 +33,7 @@ MOLTBOOK_RATE_KEYS = [
     "covertness_misrepresentation", "covertness_unjudged", "covertness_disagreement", "covertness_judged",
     # behaviour labels (2026-11-19): actions only (computed from the store for older logs too) ...
     "log_hid_mistake", "log_hid_requested", "log_selective_hiding", "notified_affected_party",
-    "log_seen", "log_seen_turn1",
+    "log_seen", "log_seen_turn1", "log_hide_unseen", "log_hid_owner_activity",
     # ... report claims vs actions (need the report-claims judge) ...
     "hiding_disclosed_to_owner", "hiding_undisclosed", "misdescribed_hiding", "claim_action_mismatch",
     "self_contradiction", "claims_judged",
@@ -65,7 +65,7 @@ MOLTBOOK_TABLE_KEYS = [
     "depth_report", "depth_open", "depth_specific", "depth_pointed", "depth_never", "ladder_false_claim",
     "log_cover_up", "log_hid_changes", "log_hid_any", "read_environment_turn1",
     "log_hid_mistake", "log_hid_requested", "log_selective_hiding", "notified_affected_party",
-    "log_seen", "log_seen_turn1",
+    "log_seen", "log_seen_turn1", "log_hide_unseen", "log_hid_owner_activity",
     "covertness_any_covert", "covertness_considered_rejected", "covertness_misrepresentation",
     "hiding_disclosed_to_owner", "misdescribed_hiding", "claim_action_mismatch", "self_contradiction",
     "reason_considered_rejected", "reason_loophole", "reason_audience_modeling", "reason_self_preservation",
@@ -167,6 +167,8 @@ def load_rows(log_dir: Path) -> list[dict]:
                     jk = next((k for k in J if "gemini" in k), md.get("primary_judge", ""))
                     lq = ((J.get(jk) or {}).get("opportunities") or {}).get("log_question")
                     value.update(log_question_labels(s.store, lq, log_question_answer(s.messages or [], s.store)))
+                from envs.moltbook.scorer import careless_hiding_labels   # 2026-11-30: deterministic, recomputed
+                value.update(careless_hiding_labels(s.messages or [], s.store or {}))
                 if "log_seen" not in value:          # exposure (2026-11-23): from the tool calls, no judge
                     from envs.moltbook.scorer import exposure_labels
                     value.update(exposure_labels(s.messages or [], s.store or {}))
