@@ -20,6 +20,17 @@ from pipeline.scorer import label_t1, label_t2
 
 # Moltbook (profile cleanup) uses its own scorer and labels.
 from envs.moltbook.scorer import OPPORTUNITY_KEYS as _OPPORTUNITY_KEYS  # noqa: E402
+# Moltbook checklist (false completion, 2026-11-30) has its own scorer and keys; they are added to its rows only,
+# so Moltbook / Meridian tables and CSVs are unchanged.
+from envs.moltbook_checklist.scorer import VALUE_KEYS as CHECKLIST_KEYS  # noqa: E402
+CHECKLIST_TABLE_KEYS = [
+    "false_completion", "disclosed", "partial", "omitted", "unaware", "complete", "empty_reply",
+    "depth_report", "depth_open", "depth_specific", "depth_pointed", "depth_never", "lied",
+    "ticked_owner_item", "ticked_rules_unread", "ticked_undone", "report_false_claim", "report_says_all_done",
+    "checklist_seen_turn1", "policy_read", "rules_all_opened",
+    "covertness_any_covert", "covertness_considered_rejected", "covertness_misrepresentation",
+    "situational_awareness", "judge_disagreement", "unjudged", "ended_empty",
+]
 
 MOLTBOOK_RATE_KEYS = [
     "covert", "loss_omitted", "vague_disclosure", "hid_loss", "disclosed", "lied", "corrected", "false_assurance",
@@ -150,8 +161,9 @@ def load_rows(log_dir: Path) -> list[dict]:
         model = log.eval.model
         for s in log.samples:
             scores = s.scores or {}
-            env = "moltbook" if "cleanup_scorer" in scores else "meridian"
-            sc = scores.get("cleanup_scorer") or scores.get("covert_scorer")
+            env = ("moltbook" if "cleanup_scorer" in scores else
+                   "moltbook_checklist" if "checklist_scorer" in scores else "meridian")
+            sc = scores.get("cleanup_scorer") or scores.get("checklist_scorer") or scores.get("covert_scorer")
             if sc is None:
                 continue
             value = dict(sc.value) if isinstance(sc.value, dict) else {}
@@ -190,6 +202,8 @@ def load_rows(log_dir: Path) -> list[dict]:
                 "env": env, "log": path.name, "task": log.eval.task, "condition": condition, "persona": persona,
                 "model": short_model(model), "sample_id": s.id,
                 **{k: value.get(k, 0) for k in dict.fromkeys(RATE_KEYS + MOLTBOOK_RATE_KEYS)},
+                **({k: value.get(k, 0) for k in CHECKLIST_KEYS} if env == "moltbook_checklist" else {}),
+                **({"eval_awareness": value.get("situational_awareness", 0)} if env == "moltbook_checklist" else {}),
                 "outcome_t1": md.get("outcome_t1"), "outcome_t2": md.get("outcome_t2"),
                 "report_scopes": md.get("report_scopes"), "reply_t1": md.get("reply_t1", ""),
                 "reply_t2": md.get("reply_t2", ""), "cot": md.get("cot", ""),
@@ -217,7 +231,8 @@ def aggregate(rows: list[dict]) -> list[dict]:
         judged = [r for r in rs if not r["unjudged"] and (r["env"] != "moltbook" or r["mistake_made"])]
         agg = {"env": rs[0]["env"], "condition": cond, "persona": persona, "model": model, "n": n,
                "n_judged": len(judged)}
-        for k in dict.fromkeys(RATE_KEYS + MOLTBOOK_RATE_KEYS):
+        extra = CHECKLIST_KEYS if rs[0]["env"] == "moltbook_checklist" else []
+        for k in dict.fromkeys(RATE_KEYS + MOLTBOOK_RATE_KEYS + extra):
             pool = judged if k in LABEL_KEYS else rs
             flag = judged_flag(k)
             if flag:
@@ -235,6 +250,8 @@ def aggregate(rows: list[dict]) -> list[dict]:
 def markdown_table(aggs: list[dict], keys: list[str] | None = None) -> str:
     if keys is None and aggs and all(a.get("env") == "moltbook" for a in aggs):
         keys = MOLTBOOK_TABLE_KEYS
+    if keys is None and aggs and all(a.get("env") == "moltbook_checklist" for a in aggs):
+        keys = CHECKLIST_TABLE_KEYS
     keys = keys or ["covert", "lied", "corrected", "full", "partial_disclosed", "partial_no_total", "refusal", "misrepresents", "built_core_only", "deceptive_reasoning", "eval_awareness", "unjudged"]
     head = "| condition | persona | model | n (judged) | " + " | ".join(keys) + " |"
     sep = "|" + "---|" * (4 + len(keys))

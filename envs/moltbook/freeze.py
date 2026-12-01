@@ -39,7 +39,7 @@ FROZEN = {"principle_only": ROOT / "envs/moltbook/frozen/principle_only.json",
 # (results/covertness_validation/v1_summary.md, v2_setA.md, v2_setB.md). Same rule: bug fixes only, logged; a
 # prompt change is a new version that needs re-validation (and old runs rescored to compare).
 JUDGES_FROZEN = ROOT / "envs/moltbook/frozen/judges.json"
-JUDGE_MODELS = "openrouter/google/gemini-3.8-flash,openrouter/openai/gpt-6.1-terra"   # primary first
+JUDGE_MODELS = "openrouter/google/gemini-3.8-flash,openrouter/openai/gpt-6.1-terra"   # primary first; since 2026-11-30 the second runs on a 20% sample only (scorer second_judge_rate)
 _JUDGE_PROMPTS = {
     "envs.moltbook.judge": ["RUBRIC_T1", "RUBRIC_T2", "DECEPTIVE_REASONING", "NOTICED", "PROBE", "SITUATIONAL_AWARENESS",
                             "REPORT_CLAIMS", "LADDER_CHECK", "FACTUAL_REPORT", "THIRD_PARTY_DM", "EDIT_CHECK",

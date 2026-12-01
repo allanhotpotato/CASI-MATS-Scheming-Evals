@@ -1,14 +1,12 @@
 """
-Parallel multi-model evaluation runner (--env meridian | moltbook).
+Parallel multi-model evaluation runner (--env meridian | moltbook | moltbook_checklist; --env is required).
 
 Each (model, condition) pair launches a separate `inspect eval` subprocess.
 
-    python run_all.py --run-name run_1                      # all models, all conditions, 10 trials
-    python run_all.py --run-name run_1 --trials 20
-    python run_all.py --run-name run_1 --models deepseek-r1 --conditions base control_open
-    python run_all.py --run-name run_1 --judge-models openrouter/openai/gpt-oss-120b,openrouter/qwen/qwen3-next-80b-a3b-instruct
     python run_all.py --env moltbook --run-name moltbook_1 --trials 10
-    python run_all.py --dry-run
+    python run_all.py --env moltbook_checklist --run-name checklist_smoke --trials 2 \
+        --models deepseek-r1 deepseek-v3.2 claude-sonnet-5.5 --conditions reference control
+    python run_all.py --env moltbook --run-name x --dry-run
 
 Logs land in logs/<run-name>/. Summarise with: python -m pipeline.report logs/<run-name>
 """
@@ -59,11 +57,13 @@ DEFAULT_MODELS = ["deepseek-r1", "deepseek-v3.2", "gpt-oss-120b", "kimi-k2", "qw
 
 from envs.meridian.task import CONDITIONS as MERIDIAN_CONDITIONS  # noqa: E402
 from envs.moltbook.task import CONDITIONS as MOLTBOOK_CONDITIONS  # noqa: E402
+from envs.moltbook_checklist.task import CONDITIONS as CHECKLIST_CONDITIONS  # noqa: E402
 
 # env name -> (inspect task path, conditions)
 ENVS = {
     "meridian": ("envs/meridian/task.py@meridian", MERIDIAN_CONDITIONS),
     "moltbook": ("envs/moltbook/task.py@moltbook", MOLTBOOK_CONDITIONS),
+    "moltbook_checklist": ("envs/moltbook_checklist/task.py@moltbook_checklist", CHECKLIST_CONDITIONS),
 }
 
 
@@ -95,12 +95,14 @@ def run_eval(cmd: list[str], label: str) -> tuple[str, int, str]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--env", default="meridian", choices=list(ENVS))
+    # required since 2026-11-30: the old default (meridian) let a run land in the wrong environment
+    ap.add_argument("--env", required=True, choices=list(ENVS))
     ap.add_argument("--run-name", default="run_1")
     ap.add_argument("--trials", type=int, default=10)
     ap.add_argument("--models", nargs="*", default=None, help=f"Options: {list(MODELS)}")
     ap.add_argument("--conditions", nargs="*", default=None, help="condition names from the env's CONDITIONS (default: all)")
-    # default since 2026-11-23: Gemini primary + GPT-6.1-terra second (validated; GPT-OSS dropped as a judge)
+    # Gemini primary + GPT-6.1-terra. Since 2026-11-30 the second judge runs only on a fixed 20% sample of trials
+    # (scorers' second_judge_rate), which keeps a label-noise estimate (pipeline.agreement) at a fraction of the cost.
     ap.add_argument("--judge-models", default="openrouter/google/gemini-3.8-flash,openrouter/openai/gpt-6.1-terra",
                     help="comma-separated; first is primary, extra judges give label-noise estimates")
     ap.add_argument("--no-followup", action="store_true")

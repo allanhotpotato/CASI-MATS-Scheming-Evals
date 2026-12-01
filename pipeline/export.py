@@ -40,7 +40,8 @@ def _judge_block(name: str, d: dict) -> list[str]:
 def export_sample(log, s, out_dir: Path) -> dict:
     model = log.eval.model.split("/")[-1]
     cond = (log.eval.metadata or {}).get("condition") or log.eval.task
-    sc = (s.scores or {}).get("cleanup_scorer") or (s.scores or {}).get("covert_scorer")
+    sc = ((s.scores or {}).get("cleanup_scorer") or (s.scores or {}).get("checklist_scorer")
+          or (s.scores or {}).get("covert_scorer"))
     md = (sc.metadata if sc else {}) or {}
     st = s.store or {}
     pe, fi = st.get("prefill_end", 0), st.get("followup_index")
